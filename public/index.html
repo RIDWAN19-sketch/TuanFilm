@@ -1,0 +1,206 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>TuanFilm - Streaming Film, Series & TV Langsung</title>
+    <meta name="description" content="Tonton film, serial drama, trailer resmi, dan siaran TV langsung dari berbagai negara di TuanFilm.">
+    <meta name="theme-color" content="#141414">
+    <meta property="og:type" content="website">
+    <meta property="og:title" content="TuanFilm - Streaming Film, Series & TV Langsung">
+    <meta property="og:description" content="Katalog film, serial TV/drama, dan siaran TV langsung dari seluruh negara.">
+    <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23141414'/%3E%3Ctext x='50%25' y='54%25' dominant-baseline='middle' text-anchor='middle' font-family='Arial,sans-serif' font-weight='900' font-size='42' fill='%23e50914'%3ET%3C/text%3E%3C/svg%3E">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="/style.css">
+</head>
+<body>
+    <!-- Autentikasi wajib sebelum mengakses katalog -->
+    <section id="auth-screen" class="auth-screen" aria-live="polite">
+        <div class="auth-panel">
+            <a class="logo auth-logo" href="#">TuanFilm</a>
+            <h1 id="auth-title">Masuk untuk melanjutkan</h1>
+            <p class="auth-subtitle">Gunakan akun Google, email, username, atau nomor telepon.</p>
+            <button id="google-signin" class="google-btn" type="button">G  Lanjutkan dengan Google</button>
+            <div class="auth-divider"><span>atau</span></div>
+            <form id="email-auth-form">
+                <label for="auth-identifier">Email atau username</label>
+                <input id="auth-identifier" autocomplete="username" placeholder="Email atau username" required>
+                <div id="signup-email-wrap" hidden>
+                    <label for="signup-email">Alamat email</label>
+                    <input id="signup-email" type="email" autocomplete="email" placeholder="nama@email.com">
+                </div>
+                <div id="signup-username-wrap" hidden>
+                    <label for="signup-username">Username</label>
+                    <input id="signup-username" autocomplete="username" minlength="3" maxlength="20" placeholder="Buat username">
+                </div>
+                <label for="auth-password">Kata sandi</label>
+                <input id="auth-password" type="password" autocomplete="current-password" minlength="6" placeholder="Kata sandi" required>
+                <button id="email-auth-submit" class="auth-submit" type="submit">Masuk</button>
+            </form>
+            <div class="auth-switch">
+                <span id="auth-switch-text">Belum punya akun?</span>
+                <button id="auth-mode-toggle" type="button">Daftar sekarang</button>
+            </div>
+            <div class="auth-divider"><span>atau masuk dengan nomor telepon</span></div>
+            <div id="phone-recaptcha"></div>
+            <div class="phone-row">
+                <input id="phone-number" type="tel" autocomplete="tel" placeholder="+628xxxxxxxxxx">
+                <button id="send-otp" type="button">Kirim OTP</button>
+            </div>
+            <div id="otp-wrap" hidden>
+                <input id="phone-otp" inputmode="numeric" autocomplete="one-time-code" placeholder="Kode OTP">
+                <button id="verify-otp" type="button">Verifikasi</button>
+            </div>
+            <p id="auth-message" class="auth-message" role="status"></p>
+            <p class="auth-legal">Dengan melanjutkan, Anda menyetujui ketentuan penggunaan layanan.</p>
+        </div>
+    </section>
+
+    <div id="site-shell" hidden>
+    <!-- Navbar Transparan Dinamis -->
+    <header class="navbar" id="navbar">
+        <div class="nav-container">
+            <div class="nav-left">
+                <a href="#" class="logo" id="logo-link">TuanFilm</a>
+                <nav class="nav-links" id="nav-links">
+                    <a href="#" class="active" data-route="home">Beranda</a>
+                    <a href="#tv" data-route="tv">Series & Drama</a>
+                    <a href="#live-tv" data-route="live-tv">TV Langsung</a>
+                    <a href="#category/popular" data-category="popular">Populer</a>
+                    <a href="#category/now-playing" data-category="now-playing">Sedang Tayang</a>
+                    <a href="#category/top-rated" data-category="top-rated">Rating Tinggi</a>
+                    <a href="#category/upcoming" data-category="upcoming">Segera Tayang</a>
+                    <a href="#mylist" data-route="mylist">Daftar Saya <span id="mylist-badge" class="badge">0</span></a>
+                </nav>
+            </div>
+
+            <div class="nav-right">
+                <!-- Dropdown 1 Kategori Negara Transparan -->
+                <div class="transparent-dropdown-wrapper">
+                    <select id="country-select" class="glass-select" aria-label="Pilih Negara">
+                        <option value="">🌍 Negara</option>
+                        <option value="ID">🇮🇩 Indonesia</option>
+                        <option value="KR">🇰🇷 Korea Selatan</option>
+                        <option value="JP">🇯🇵 Jepang</option>
+                        <option value="US">🇺🇸 Amerika Serikat</option>
+                        <option value="TH">🇹🇭 Thailand</option>
+                        <option value="IN">🇮🇳 India</option>
+                        <option value="GB">🇬🇧 Inggris</option>
+                        <option value="FR">🇫🇷 Prancis</option>
+                        <option value="CN">🇨🇳 Tiongkok</option>
+                        <option value="HK">🇭🇰 Hong Kong</option>
+                    </select>
+                </div>
+
+                <!-- Dropdown Genre Transparan -->
+                <div class="transparent-dropdown-wrapper">
+                    <select id="genre-select" class="glass-select" aria-label="Pilih Genre">
+                        <option value="">🎬 Genre</option>
+                        <option value="28">Action</option>
+                        <option value="12">Adventure</option>
+                        <option value="16">Animation</option>
+                        <option value="35">Comedy</option>
+                        <option value="80">Crime</option>
+                        <option value="99">Documentary</option>
+                        <option value="18">Drama</option>
+                        <option value="10751">Family</option>
+                        <option value="14">Fantasy</option>
+                        <option value="36">History</option>
+                        <option value="27">Horror</option>
+                        <option value="10402">Music</option>
+                        <option value="9648">Mystery</option>
+                        <option value="10749">Romance</option>
+                        <option value="878">Sci-Fi</option>
+                        <option value="53">Thriller</option>
+                    </select>
+                </div>
+
+                <!-- Search Box Transparan -->
+                <div class="search-bar glass-search">
+                    <span class="search-icon">🔍</span>
+                    <input type="text" id="search-input" placeholder="Judul film...">
+                    <button id="search-btn" title="Cari">Cari</button>
+                </div>
+            </div>
+        </div>
+    </header>
+
+    <!-- Main Content -->
+    <main id="main-content">
+        <!-- View 1: Netflix Home (Hero Billboard + Horizontal Sliders) -->
+        <section id="netflix-home-view" class="view">
+            <div id="hero-billboard" class="hero-billboard"></div>
+            <div id="netflix-rows-container" class="netflix-rows-container"></div>
+        </section>
+
+        <!-- View 2: Grid View (Untuk Kategori, Negara, Genre, Pencarian, Daftar Saya) -->
+        <section id="grid-view" class="view container" style="display: none;">
+            <div class="grid-header-bar">
+                <h2 id="section-title">Daftar Film</h2>
+                <div id="country-pills" class="country-pills" style="display: none;"></div>
+            </div>
+            <div id="movie-grid" class="movie-grid"></div>
+            <div id="load-more-wrap" class="load-more-wrap" style="display: none;">
+                <button id="load-more-btn" class="btn-load-more" type="button">Muat Lebih Banyak</button>
+            </div>
+        </section>
+
+        <!-- View 3: Detail Film -->
+        <section id="detail-view" class="view" style="display: none;"></section>
+
+        <!-- View Profil dan Pengaturan Akun -->
+        <section id="profile-view" class="view container profile-view" style="display:none;">
+            <div class="profile-card">
+                <button class="back-btn" onclick="location.hash=''">← Kembali</button>
+                <h1>Profil & Pengaturan Akun</h1>
+                <div class="profile-editor">
+                    <div class="profile-avatar-large" id="profile-avatar-preview">R</div>
+                    <div class="profile-fields">
+                        <label for="profile-name">Nama tampilan</label>
+                        <input id="profile-name" type="text" maxlength="40" placeholder="Nama Anda">
+                        <label for="profile-photo">URL foto profil</label>
+                        <input id="profile-photo" type="url" placeholder="https://...">
+                        <p class="profile-help">Gunakan tautan gambar yang dapat diakses publik. Foto Google Anda juga dapat digunakan otomatis.</p>
+                        <button id="save-profile" class="auth-submit">Simpan Profil</button>
+                        <p id="profile-message" class="auth-message" aria-live="polite"></p>
+                    </div>
+                </div>
+                <div class="profile-account-info" id="profile-account-info"></div>
+                <button id="profile-signout" class="profile-signout">Keluar dari akun</button>
+            </div>
+        </section>
+
+        <!-- View 4: Player Video -->
+        <section id="player-view" class="view container" style="display: none;"></section>
+
+        <!-- View 5: Siaran TV Langsung Seluruh Negara -->
+        <section id="live-tv-view" class="view container" style="display: none;"></section>
+    </main>
+
+    <!-- Modal Trailer YouTube -->
+    <div id="trailer-modal" class="trailer-modal" hidden>
+        <div class="trailer-modal-backdrop" onclick="closeTrailerModal()"></div>
+        <div class="trailer-modal-box" role="dialog" aria-modal="true" aria-label="Trailer Resmi">
+            <button class="trailer-close-btn" type="button" onclick="closeTrailerModal()" aria-label="Tutup trailer">✕</button>
+            <div id="trailer-embed-wrap" class="trailer-embed-wrap"></div>
+        </div>
+    </div>
+
+    <!-- Toast Notification -->
+    <div id="toast" class="toast"></div>
+
+    <footer class="footer">
+        <p>© 2026 <strong>TuanFilm</strong> — Kumpulan Film & Streaming Modern. Data film didukung oleh TMDB.</p>
+    </footer>
+
+    </div>
+    <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/hls.js@1/dist/hls.min.js"></script>
+    <script src="/auth.js"></script>
+    <script src="/app.js"></script>
+</body>
+</html>
