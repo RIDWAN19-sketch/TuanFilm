@@ -26,6 +26,14 @@ app.use('/api', (req, res, next) => {
     } else {
       res.setHeader('Cache-Control', 'public, s-maxage=300, stale-while-revalidate=600');
     }
+
+    const origStatus = res.status.bind(res);
+    res.status = (code) => {
+      if (code >= 400) {
+        res.setHeader('Cache-Control', 'no-store');
+      }
+      return origStatus(code);
+    };
   }
   next();
 });
@@ -467,6 +475,119 @@ app.get('/api/live-tv/countries', async (req, res) => {
   }
 });
 
+const POPULAR_CHANNELS_BY_COUNTRY = {
+  ID: [
+    /^sctv\b/i,
+    /^indosiar\b/i,
+    /^rcti\b/i,
+    /^trans\s*tv\b/i,
+    /^trans\s*7\b/i,
+    /^gtv\b/i,
+    /^mnctv\b|^mnc\s*tv\b/i,
+    /^antv\b/i,
+    /^metro\s*tv\b/i,
+    /^tvone\b|^tv\s*one\b/i,
+    /^kompas\s*tv\b/i,
+    /^cnn\s*indonesia\b/i,
+    /^cnbc\s*indonesia\b/i,
+    /^mdtv\b|^net\.(?:\s|$)|^net\s*tv\b/i,
+    /^moji\b/i,
+    /^rtv\b|^rajawali\s*tv\b/i,
+    /^inews\b/i,
+    /^btv\b|^beritasatu\b/i,
+    /^tvri(?:\s*(?:\(|\[|$|hd\b|nasional\b))/i,
+    /^tvri\s*(?:sport|world|jakarta)\b/i,
+    /^jak\s*tv\b/i,
+    /^nusantara\s*tv\b/i,
+    /^garuda\s*tv\b/i,
+    /^daai\s*tv\b/i
+  ],
+  MY: [
+    /^tv1\b/i, /^tv2\b/i, /^tv3\b/i, /^ntv7\b/i, /^8tv\b/i, /^tv9\b/i,
+    /^tv\s*alhijrah\b/i, /^berita\s*rtm\b/i, /^bernama\b/i, /^astro\s*awani\b/i, /^okey\b/i
+  ],
+  SG: [
+    /^channel\s*5\b/i, /^channel\s*8\b/i, /^channel\s*u\b/i, /^suria\b/i,
+    /^vasantham\b/i, /^cna\b/i, /^mewatch\b/i
+  ],
+  KR: [
+    /^kbs\s*1\b|^kbs1\b/i, /^kbs\s*2\b|^kbs2\b/i, /^kbs\b/i, /^mbc\b/i, /^sbs\b/i,
+    /^ebs\s*1/i, /^ebs\s*2/i, /^jtbc\b/i, /^tvn\b/i, /^ytn\b/i,
+    /^channel\s*a\b/i, /^tv\s*chosun\b/i, /^mbn\b/i, /^arirang\s*tv\b/i
+  ],
+  JP: [
+    /^nhk\s*general\b/i, /^nhk\s*e\b/i, /^nhk\s*world\b/i, /^nhk\b/i,
+    /^nippon\s*tv\b/i, /^tv\s*asahi\b/i, /^tbs\b/i, /^tv\s*tokyo\b/i, /^fuji\s*tv\b/i, /^cnnj\b/i
+  ],
+  US: [
+    /^abc\b/i, /^cbs\b/i, /^nbc\b/i, /^fox\b/i, /^pbs\b/i,
+    /^cnn\b/i, /^cnbc\b/i, /^bloomberg\b/i, /^espn\b/i, /^hbo\b/i
+  ],
+  UK: [
+    /^bbc\s*one(?:\s*(?:\(|\[|$|hd\b))/i, /^bbc\s*two(?:\s*(?:\(|\[|$|hd\b))/i,
+    /^bbc\s*three\b/i, /^bbc\s*four\b/i,
+    /^bbc\s*news(?:\s*(?:uk\b|hd\b|\(|\[|$))/i, /^itv\s*1?\b/i,
+    /^channel\s*4\b/i, /^channel\s*5\b/i, /^sky\s*news\b/i
+  ],
+  IN: [
+    /^dd\s*national\b/i, /^dd\s*news\b/i, /^aaj\s*tak\b/i, /^abp\s*news\b/i,
+    /^ndtv\b/i, /^zee\s*news\b/i, /^sony\b/i, /^star\b/i, /^colors\b/i
+  ],
+  TH: [
+    /^channel\s*3\b|^3hd\b/i, /^channel\s*7\b|^7hd\b/i, /^one\s*31\b/i,
+    /^workpoint\b/i, /^thairath\b/i, /^amarin\b/i, /^pptv\b/i, /^mcot\b/i, /^thai\s*pbs\b/i
+  ],
+  SA: [
+    /^al\s*saudiya\b|^saudi\b/i, /^al\s*arabiya\b/i, /^al\s*hadath\b/i,
+    /^al\s*ekhbariya\b/i, /^sbc\b/i, /^rotana\b/i, /^mbc\b/i
+  ]
+};
+
+const GENERAL_POPULAR_CATEGORIES = new Set(['general', 'news', 'entertainment', 'sports']);
+
+function getChannelPopularityRank(name, country) {
+  const patterns = POPULAR_CHANNELS_BY_COUNTRY[country];
+  if (!patterns) return -1;
+  return patterns.findIndex((regex) => regex.test(name));
+}
+
+function getChannelQualityScore(channel) {
+  const name = channel.name || '';
+  const isGeoBlocked = /\[geo-blocked\]/i.test(name);
+  const isNot247 = /\[not\s*24\/7\]/i.test(name);
+  return (channel.isHttps ? 4 : 0) + (isGeoBlocked ? 0 : 2) + (isNot247 ? 0 : 1);
+}
+
+function sortChannelsByPopularity(channels, country) {
+  return channels
+    .map((ch) => {
+      const rank = getChannelPopularityRank(ch.name, country);
+      return { ...ch, isPopular: rank !== -1, _rank: rank };
+    })
+    .sort((a, b) => {
+      if (a.isPopular !== b.isPopular) return a.isPopular ? -1 : 1;
+      if (a.isPopular && b.isPopular && a._rank !== b._rank) {
+        return a._rank - b._rank;
+      }
+
+      const qa = getChannelQualityScore(a);
+      const qb = getChannelQualityScore(b);
+      if (a.isPopular && b.isPopular && qa !== qb) {
+        return qb - qa;
+      }
+
+      if (!a.isPopular && !b.isPopular) {
+        const catA = GENERAL_POPULAR_CATEGORIES.has((a.category || '').toLowerCase()) ? 1 : 0;
+        const catB = GENERAL_POPULAR_CATEGORIES.has((b.category || '').toLowerCase()) ? 1 : 0;
+        if (catA !== catB) return catB - catA;
+        if (qa !== qb) return qb - qa;
+      }
+
+      return a.name.localeCompare(b.name);
+    })
+    .map(({ _rank, ...ch }) => ch);
+}
+
 app.get('/api/live-tv/channels', async (req, res) => {
   try {
     const country = String(req.query.country || 'ID').trim().toUpperCase();
@@ -477,7 +598,8 @@ app.get('/api/live-tv/channels', async (req, res) => {
 
     const response = await fetchWithTimeout(`${IPTV_COUNTRY_M3U_BASE}/${country.toLowerCase()}.m3u`, 9000);
     const text = await response.text();
-    const channels = parseM3U(text, httpsOnly);
+    const parsedChannels = parseM3U(text, httpsOnly);
+    const channels = sortChannelsByPopularity(parsedChannels, country);
     const categories = Array.from(new Set(channels.map(c => c.category))).sort();
 
     res.json({
