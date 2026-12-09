@@ -51,7 +51,6 @@ const views = {
     grid: document.getElementById('grid-view'),
     detail: document.getElementById('detail-view'),
     player: document.getElementById('player-view'),
-    profile: document.getElementById('profile-view'),
     liveTv: document.getElementById('live-tv-view')
 };
 
@@ -134,7 +133,38 @@ function initEventListeners() {
         if (e.key === 'Escape') closeTrailerModal();
     });
 
+    initHeroInteractions();
     window.addEventListener('hashchange', handleRouting);
+}
+
+function initHeroInteractions() {
+    const heroEl = document.getElementById('hero-billboard');
+    if (!heroEl) return;
+
+    heroEl.addEventListener('mouseenter', stopHeroAutoSlide);
+    heroEl.addEventListener('mouseleave', () => {
+        if (views.netflixHome && views.netflixHome.style.display !== 'none') {
+            startHeroAutoSlide();
+        }
+    });
+
+    let touchStartX = 0;
+    let touchStartY = 0;
+    heroEl.addEventListener('touchstart', (e) => {
+        if (!e.touches.length) return;
+        touchStartX = e.touches[0].clientX;
+        touchStartY = e.touches[0].clientY;
+    }, { passive: true });
+
+    heroEl.addEventListener('touchend', (e) => {
+        if (!e.changedTouches.length || heroItems.length <= 1) return;
+        const dx = e.changedTouches[0].clientX - touchStartX;
+        const dy = e.changedTouches[0].clientY - touchStartY;
+        if (Math.abs(dx) > 45 && Math.abs(dx) > Math.abs(dy)) {
+            goToHeroSlide(dx < 0 ? heroIndex + 1 : heroIndex - 1);
+            startHeroAutoSlide();
+        }
+    }, { passive: true });
 }
 
 function navigateWithFilters(overrideType = null) {
@@ -171,7 +201,6 @@ function setActiveNav(activeLink) {
 }
 
 async function handleRouting() {
-    if (!window.rdwnCurrentUser) return;
     const hash = window.location.hash;
     countryPills.style.display = 'none';
     resetPagination();
@@ -257,10 +286,6 @@ async function handleRouting() {
         setActiveNav(null);
         showView('grid');
         loadContinueWatching();
-    } else if (hash === '#profile') {
-        setActiveNav(null);
-        showView('profile');
-        if (window.rdwnCurrentUser && typeof loadProfileSettings === 'function') loadProfileSettings(window.rdwnCurrentUser).catch(() => {});
     } else {
         currentBrowseType = 'movie';
         countrySelect.value = '';
@@ -294,65 +319,29 @@ function showView(viewName) {
 }
 
 /* ================= STORAGE: DAFTAR SAYA & LANJUTKAN MENONTON ================= */
-function userStorageKey(key) {
-    const uid = window.rdwnCurrentUser?.uid || 'guest';
-    return `${key}_${uid}`;
-}
-
 function getStoredList(key) {
     try {
-        return JSON.parse(localStorage.getItem(userStorageKey(key))) || [];
+        return JSON.parse(localStorage.getItem(key)) || [];
     } catch {
         return [];
     }
 }
 
 function saveStoredList(key, list) {
-    localStorage.setItem(userStorageKey(key), JSON.stringify(list));
-    const user = window.rdwnCurrentUser;
-    const db = window.rdwnDB;
-    if (user && db) {
-        db.collection('userLibraries').doc(user.uid).set({
-            [key]: list,
-            updatedAt: firebase.firestore.FieldValue.serverTimestamp()
-        }, { merge: true }).catch(err => console.warn('Sinkronisasi akun gagal:', err));
-    }
+    localStorage.setItem(key, JSON.stringify(list));
 }
 
-async function syncUserLibrary() {
-    const user = window.rdwnCurrentUser;
-    const db = window.rdwnDB;
-    if (!user || !db) return;
-    try {
-        const libraryRef = db.collection('userLibraries').doc(user.uid);
-        const snap = await libraryRef.get();
-        if (!snap.exists) {
-            const localData = {};
-            ['rdwn_mylist', 'rdwn_continue', 'rdwn_history'].forEach(key => {
-                localData[key] = getStoredList(key);
-            });
-            if (Object.values(localData).some(list => list.length)) {
-                await libraryRef.set({
-                    ...localData,
-                    updatedAt: firebase.firestore.FieldValue.serverTimestamp()
-                }, { merge: true });
-            }
-            return;
-        }
-        const data = snap.data();
-        ['rdwn_mylist', 'rdwn_continue', 'rdwn_history'].forEach(key => {
-            if (Array.isArray(data[key])) {
-                localStorage.setItem(`${key}_${user.uid}`, JSON.stringify(data[key]));
-            }
-        });
-        updateMyListBadge();
-        if (location.hash === '#mylist') loadMyList();
-        if (location.hash === '#history') loadWatchHistory();
-    } catch (err) {
-        console.warn('Tidak dapat memuat data akun:', err);
-    }
+function refreshMyListButtons() {
+    document.querySelectorAll('.card-mylist-btn[data-id][data-type]').forEach(btn => {
+        const saved = isInMyList(btn.dataset.id, btn.dataset.type);
+        btn.classList.toggle('saved', saved);
+        btn.textContent = saved ? '✓' : '+';
+    });
+    document.querySelectorAll('[data-mylist-detail-id][data-mylist-detail-type]').forEach(btn => {
+        const saved = isInMyList(btn.dataset.mylistDetailId, btn.dataset.mylistDetailType);
+        btn.textContent = saved ? '✓ Tersimpan di Daftar Saya' : '+ Tambah ke Daftar Saya';
+    });
 }
-window.addEventListener('rdwn-auth-ready', syncUserLibrary);
 
 function normalizeMediaItem(raw) {
     const mediaType = raw?.media_type === 'tv' || (!raw?.title && raw?.name) ? 'tv' : 'movie';
@@ -420,6 +409,11 @@ function toggleMyList(movieObj, event) {
         const saved = !exists;
         btn.classList.toggle('saved', saved);
         btn.textContent = saved ? '✓' : '+';
+    });
+
+    document.querySelectorAll(`[data-mylist-detail-id="${media.id}"][data-mylist-detail-type="${media.media_type}"]`).forEach(btn => {
+        const saved = !exists;
+        btn.textContent = saved ? '✓ Tersimpan di Daftar Saya' : '+ Tambah ke Daftar Saya';
     });
 
     if (window.location.hash === '#mylist') {
@@ -522,6 +516,12 @@ async function loadHomeCatalog(type = 'movie') {
         const featuredList = data.featured || [];
         const fallbackRow = data.rows?.popular || [];
         heroItems = featuredList.length ? featuredList.slice(0, 5) : fallbackRow.slice(0, 5);
+        heroItems.forEach(item => {
+            if (item?.backdrop_path) {
+                const img = new Image();
+                img.src = `https://image.tmdb.org/t/p/original${item.backdrop_path}`;
+            }
+        });
         heroIndex = 0;
         renderHeroBillboard(heroEl, heroItems[0]);
         startHeroAutoSlide();
@@ -941,7 +941,10 @@ async function loadMediaDetail(mediaType, id) {
                                     ${playBtnLabel}
                                 </button>
                                 ${trailerBtn}
-                                <button class="btn-netflix-info" onclick='toggleMyList(${safeMovieData})'>
+                                <button class="btn-netflix-info"
+                                        data-mylist-detail-id="${escapeHTML(media.id)}"
+                                        data-mylist-detail-type="${mediaType}"
+                                        onclick='toggleMyList(${safeMovieData})'>
                                     ${saved ? '✓ Tersimpan di Daftar Saya' : '+ Tambah ke Daftar Saya'}
                                 </button>
                             </div>
@@ -1127,19 +1130,27 @@ async function loadLiveTvPage(countryCode = 'ID') {
             liveTvCountriesCache
                 ? Promise.resolve(liveTvCountriesCache)
                 : fetchJSON(`${API_BASE}/api/live-tv/countries`),
-            fetchJSON(`${API_BASE}/api/live-tv/channels?country=${encodeURIComponent(liveTvState.country)}`)
+            fetchJSON(`${API_BASE}/api/live-tv/channels?country=${encodeURIComponent(liveTvState.country)}&protocol=all`)
         ]);
 
         liveTvCountriesCache = countriesData;
         liveTvState.channels = channelsData.channels || [];
-        liveTvState.categories = ['Semua', ...(channelsData.categories || [])];
+        const hasPopular = liveTvState.channels.some(ch => ch.isPopular);
+        liveTvState.categories = [
+            'Semua',
+            ...(hasPopular ? ['Populer'] : []),
+            ...(channelsData.categories || [])
+        ];
 
         renderLiveTvShell(countriesData.countries || []);
         renderLiveTvCategories();
         renderLiveTvChannels();
 
         if (liveTvState.channels.length) {
-            playLiveTvChannel(0, false);
+            const initialIdx = window.location.protocol === 'https:'
+                ? Math.max(0, liveTvState.channels.findIndex(ch => ch.isHttps))
+                : 0;
+            playLiveTvChannel(initialIdx, false);
         }
     } catch (err) {
         container.innerHTML = '<div class="error">Gagal memuat siaran TV langsung. Silakan coba negara lain atau muat ulang.</div>';
@@ -1213,7 +1224,8 @@ function getFilteredLiveChannels() {
     return liveTvState.channels
         .map((ch, idx) => ({ ...ch, _idx: idx }))
         .filter(ch => {
-            const matchCat = liveTvState.category === 'Semua' || ch.category === liveTvState.category;
+            const matchCat = liveTvState.category === 'Semua'
+                || (liveTvState.category === 'Populer' ? ch.isPopular : ch.category === liveTvState.category);
             const matchQuery = !liveTvState.query || ch.name.toLowerCase().includes(liveTvState.query);
             return matchCat && matchQuery;
         });
@@ -1231,13 +1243,14 @@ function renderLiveTvChannels() {
 
     grid.innerHTML = list.map(ch => `
         <button type="button" class="channel-card" data-channel-idx="${ch._idx}" onclick="playLiveTvChannel(${ch._idx}, true)">
+            ${ch.isPopular ? '<span class="channel-popular-badge">Populer</span>' : ''}
             <div class="channel-logo-wrap">
                 ${ch.logo
                     ? `<img src="${escapeHTML(ch.logo)}" alt="${escapeHTML(ch.name)}" loading="lazy" onerror="this.style.display='none'">`
                     : '<span>📺</span>'}
             </div>
             <div class="channel-name">${escapeHTML(ch.name)}</div>
-            <div class="channel-cat">${escapeHTML(ch.category)}</div>
+            <div class="channel-cat">${escapeHTML(ch.category)}${ch.isHttps ? '' : ' • HTTP'}</div>
         </button>
     `).join('');
 }
@@ -1272,7 +1285,9 @@ function playLiveTvChannel(channelIdx, scrollToPlayer = true) {
         liveTvHls.on(window.Hls.Events.ERROR, (_, data) => {
             if (data?.fatal) {
                 statusEl.className = 'livetv-status error';
-                statusEl.textContent = `Siaran ${channel.name} sedang offline atau tidak mengizinkan pemutaran web. Silakan pilih saluran lain.`;
+                statusEl.textContent = (window.location.protocol === 'https:' && !channel.isHttps)
+                    ? `Siaran ${channel.name} menggunakan stream HTTP yang diblokir browser pada halaman HTTPS. Silakan pilih saluran HTTPS lain.`
+                    : `Siaran ${channel.name} sedang offline atau tidak mengizinkan pemutaran web. Silakan pilih saluran lain.`;
                 stopLiveTvPlayer();
             }
         });
@@ -1295,6 +1310,3 @@ function playLiveTvChannel(channelIdx, scrollToPlayer = true) {
         video.scrollIntoView({ behavior: 'smooth', block: 'center' });
     }
 }
-
-
-/* Autentikasi dipisahkan ke /auth.js agar app.js fokus pada fitur film. */
