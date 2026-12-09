@@ -7,8 +7,13 @@
     <meta name="description" content="Tonton film, serial drama, trailer resmi, dan siaran TV langsung dari berbagai negara di TuanFilm.">
     <meta name="theme-color" content="#141414">
     <meta property="og:type" content="website">
+    <meta property="og:site_name" content="TuanFilm">
+    <meta property="og:locale" content="id_ID">
     <meta property="og:title" content="TuanFilm - Streaming Film, Series & TV Langsung">
     <meta property="og:description" content="Katalog film, serial TV/drama, dan siaran TV langsung dari seluruh negara.">
+    <meta name="twitter:card" content="summary_large_image">
+    <meta name="twitter:title" content="TuanFilm - Streaming Film, Series & TV Langsung">
+    <meta name="twitter:description" content="Tonton film, serial drama, trailer resmi, dan siaran TV langsung dari berbagai negara di TuanFilm.">
     <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23141414'/%3E%3Ctext x='50%25' y='54%25' dominant-baseline='middle' text-anchor='middle' font-family='Arial,sans-serif' font-weight='900' font-size='42' fill='%23e50914'%3ET%3C/text%3E%3C/svg%3E">
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -16,49 +21,7 @@
     <link rel="stylesheet" href="/style.css">
 </head>
 <body>
-    <!-- Autentikasi wajib sebelum mengakses katalog -->
-    <section id="auth-screen" class="auth-screen" aria-live="polite">
-        <div class="auth-panel">
-            <a class="logo auth-logo" href="#">TuanFilm</a>
-            <h1 id="auth-title">Masuk untuk melanjutkan</h1>
-            <p class="auth-subtitle">Gunakan akun Google, email, username, atau nomor telepon.</p>
-            <button id="google-signin" class="google-btn" type="button">G  Lanjutkan dengan Google</button>
-            <div class="auth-divider"><span>atau</span></div>
-            <form id="email-auth-form">
-                <label for="auth-identifier">Email atau username</label>
-                <input id="auth-identifier" autocomplete="username" placeholder="Email atau username" required>
-                <div id="signup-email-wrap" hidden>
-                    <label for="signup-email">Alamat email</label>
-                    <input id="signup-email" type="email" autocomplete="email" placeholder="nama@email.com">
-                </div>
-                <div id="signup-username-wrap" hidden>
-                    <label for="signup-username">Username</label>
-                    <input id="signup-username" autocomplete="username" minlength="3" maxlength="20" placeholder="Buat username">
-                </div>
-                <label for="auth-password">Kata sandi</label>
-                <input id="auth-password" type="password" autocomplete="current-password" minlength="6" placeholder="Kata sandi" required>
-                <button id="email-auth-submit" class="auth-submit" type="submit">Masuk</button>
-            </form>
-            <div class="auth-switch">
-                <span id="auth-switch-text">Belum punya akun?</span>
-                <button id="auth-mode-toggle" type="button">Daftar sekarang</button>
-            </div>
-            <div class="auth-divider"><span>atau masuk dengan nomor telepon</span></div>
-            <div id="phone-recaptcha"></div>
-            <div class="phone-row">
-                <input id="phone-number" type="tel" autocomplete="tel" placeholder="+628xxxxxxxxxx">
-                <button id="send-otp" type="button">Kirim OTP</button>
-            </div>
-            <div id="otp-wrap" hidden>
-                <input id="phone-otp" inputmode="numeric" autocomplete="one-time-code" placeholder="Kode OTP">
-                <button id="verify-otp" type="button">Verifikasi</button>
-            </div>
-            <p id="auth-message" class="auth-message" role="status"></p>
-            <p class="auth-legal">Dengan melanjutkan, Anda menyetujui ketentuan penggunaan layanan.</p>
-        </div>
-    </section>
-
-    <div id="site-shell" hidden>
+    <div id="site-shell">
     <!-- Navbar Transparan Dinamis -->
     <header class="navbar" id="navbar">
         <div class="nav-container">
@@ -150,28 +113,6 @@
         <!-- View 3: Detail Film -->
         <section id="detail-view" class="view" style="display: none;"></section>
 
-        <!-- View Profil dan Pengaturan Akun -->
-        <section id="profile-view" class="view container profile-view" style="display:none;">
-            <div class="profile-card">
-                <button class="back-btn" onclick="location.hash=''">← Kembali</button>
-                <h1>Profil & Pengaturan Akun</h1>
-                <div class="profile-editor">
-                    <div class="profile-avatar-large" id="profile-avatar-preview">R</div>
-                    <div class="profile-fields">
-                        <label for="profile-name">Nama tampilan</label>
-                        <input id="profile-name" type="text" maxlength="40" placeholder="Nama Anda">
-                        <label for="profile-photo">URL foto profil</label>
-                        <input id="profile-photo" type="url" placeholder="https://...">
-                        <p class="profile-help">Gunakan tautan gambar yang dapat diakses publik. Foto Google Anda juga dapat digunakan otomatis.</p>
-                        <button id="save-profile" class="auth-submit">Simpan Profil</button>
-                        <p id="profile-message" class="auth-message" aria-live="polite"></p>
-                    </div>
-                </div>
-                <div class="profile-account-info" id="profile-account-info"></div>
-                <button id="profile-signout" class="profile-signout">Keluar dari akun</button>
-            </div>
-        </section>
-
         <!-- View 4: Player Video -->
         <section id="player-view" class="view container" style="display: none;"></section>
 
@@ -196,11 +137,7 @@
     </footer>
 
     </div>
-    <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
-    <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
-    <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/hls.js@1/dist/hls.min.js"></script>
-    <script src="/auth.js"></script>
     <script src="/app.js"></script>
 </body>
 </html>
