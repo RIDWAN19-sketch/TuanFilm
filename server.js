@@ -210,30 +210,61 @@ async function fetchTrailerKey(mediaType, id) {
   }
 }
 
-function buildEmbedSources(mediaType, id, season = 1, episode = 1) {
-  if (mediaType === 'tv') {
-    return [
-      { label: 'Server 1 (VidLink Pro)', url: `https://vidlink.pro/tv/${id}/${season}/${episode}` },
-      { label: 'Server 2 (MultiEmbed)',  url: `https://multiembed.mov/?video_id=${id}&tmdb=1&s=${season}&e=${episode}` },
-      { label: 'Server 3 (EmbedWave)',   url: `https://embedwave.cc/embed/tv/${id}/${season}/${episode}` },
-      { label: 'Server 4 (VidCore)',     url: `https://www.vidcore.org/embed/tv/${id}/${season}/${episode}` },
-      { label: 'Server 5 (VidSrc)',      url: `https://vidsrc.sh/embed/tv/${id}/${season}/${episode}` },
-      { label: 'Server 6 (VidFast)',     url: `https://vidfast.vc/tv/${id}/${season}/${episode}` },
-      { label: 'Server 7 (2Embed)',      url: `https://www.2embed.cc/embedtv/${id}&s=${season}&e=${episode}` },
-      { label: 'Server 8 (AutoEmbed)',   url: `https://autoembed.me/tv/tmdb/${id}-${season}-${episode}` }
-    ];
+async function fetchImdbId(mediaType, id) {
+  try {
+    const data = await fetchTMDB(`/${mediaType}/${encodeURIComponent(id)}/external_ids`);
+    const imdbId = typeof data?.imdb_id === 'string' ? data.imdb_id.trim() : '';
+    return /^tt\d+$/i.test(imdbId) ? imdbId : null;
+  } catch {
+    return null;
   }
+}
 
-  return [
-    { label: 'Server 1 (VidLink Pro)', url: `https://vidlink.pro/movie/${id}` },
-    { label: 'Server 2 (MultiEmbed)',  url: `https://multiembed.mov/?video_id=${id}&tmdb=1` },
-    { label: 'Server 3 (EmbedWave)',   url: `https://embedwave.cc/embed/movie/${id}` },
-    { label: 'Server 4 (VidCore)',     url: `https://www.vidcore.org/embed/movie/${id}` },
-    { label: 'Server 5 (VidSrc)',      url: `https://vidsrc.sh/embed/movie/${id}` },
-    { label: 'Server 6 (VidFast)',     url: `https://vidfast.vc/movie/${id}` },
-    { label: 'Server 7 (2Embed)',      url: `https://www.2embed.cc/embed/${id}` },
-    { label: 'Server 8 (AutoEmbed)',   url: `https://autoembed.me/movie/tmdb/${id}` }
-  ];
+function buildEmbedSources(mediaType, id, season = 1, episode = 1, imdbId = null) {
+  const safeId = encodeURIComponent(String(id).trim());
+  const safeSeason = Math.max(1, parseInt(season, 10) || 1);
+  const safeEpisode = Math.max(1, parseInt(episode, 10) || 1);
+  const validImdb = typeof imdbId === 'string' && /^tt\d+$/i.test(imdbId.trim()) ? imdbId.trim() : null;
+
+  const tmdbSources = mediaType === 'tv'
+    ? [
+        { label: 'Server 1 (VidLink Pro)', url: `https://vidlink.pro/tv/${safeId}/${safeSeason}/${safeEpisode}` },
+        { label: 'Server 2 (MultiEmbed)',  url: `https://multiembed.mov/?video_id=${safeId}&tmdb=1&s=${safeSeason}&e=${safeEpisode}` },
+        { label: 'Server 3 (EmbedWave)',   url: `https://embedwave.cc/embed/tv/${safeId}/${safeSeason}/${safeEpisode}` },
+        { label: 'Server 4 (VidCore)',     url: `https://www.vidcore.org/embed/tv/${safeId}/${safeSeason}/${safeEpisode}` },
+        { label: 'Server 5 (VidSrc)',      url: `https://vidsrc.sh/embed/tv/${safeId}/${safeSeason}/${safeEpisode}` },
+        { label: 'Server 6 (VidFast)',     url: `https://vidfast.vc/tv/${safeId}/${safeSeason}/${safeEpisode}` },
+        { label: 'Server 7 (2Embed)',      url: `https://www.2embed.cc/embedtv/${safeId}&s=${safeSeason}&e=${safeEpisode}` },
+        { label: 'Server 8 (AutoEmbed)',   url: `https://autoembed.me/tv/tmdb/${safeId}-${safeSeason}-${safeEpisode}` }
+      ]
+    : [
+        { label: 'Server 1 (VidLink Pro)', url: `https://vidlink.pro/movie/${safeId}` },
+        { label: 'Server 2 (MultiEmbed)',  url: `https://multiembed.mov/?video_id=${safeId}&tmdb=1` },
+        { label: 'Server 3 (EmbedWave)',   url: `https://embedwave.cc/embed/movie/${safeId}` },
+        { label: 'Server 4 (VidCore)',     url: `https://www.vidcore.org/embed/movie/${safeId}` },
+        { label: 'Server 5 (VidSrc)',      url: `https://vidsrc.sh/embed/movie/${safeId}` },
+        { label: 'Server 6 (VidFast)',     url: `https://vidfast.vc/movie/${safeId}` },
+        { label: 'Server 7 (2Embed)',      url: `https://www.2embed.cc/embed/${safeId}` },
+        { label: 'Server 8 (AutoEmbed)',   url: `https://autoembed.me/movie/tmdb/${safeId}` }
+      ];
+
+  if (!validImdb) return tmdbSources;
+
+  const imdbSources = mediaType === 'tv'
+    ? [
+        { label: 'Server 9 (MultiEmbed IMDb)', url: `https://multiembed.mov/?video_id=${validImdb}&s=${safeSeason}&e=${safeEpisode}` },
+        { label: 'Server 10 (VidSrc IMDb)',    url: `https://vidsrc.sh/embed/tv/${validImdb}/${safeSeason}/${safeEpisode}` },
+        { label: 'Server 11 (2Embed IMDb)',    url: `https://www.2embed.cc/embedtv?imdb=${validImdb}&s=${safeSeason}&e=${safeEpisode}` },
+        { label: 'Server 12 (AutoEmbed IMDb)', url: `https://autoembed.me/tv/imdb/${validImdb}-${safeSeason}-${safeEpisode}` }
+      ]
+    : [
+        { label: 'Server 9 (MultiEmbed IMDb)', url: `https://multiembed.mov/?video_id=${validImdb}` },
+        { label: 'Server 10 (VidSrc IMDb)',    url: `https://vidsrc.sh/embed/movie/${validImdb}` },
+        { label: 'Server 11 (2Embed IMDb)',    url: `https://www.2embed.cc/embed/${validImdb}` },
+        { label: 'Server 12 (AutoEmbed IMDb)', url: `https://autoembed.me/movie/imdb/${validImdb}` }
+      ];
+
+  return [...tmdbSources, ...imdbSources];
 }
 
 app.get('/api/movies/detail/:id', async (req, res) => {
@@ -261,12 +292,14 @@ app.get('/api/movies/credits/:id', async (req, res) => {
   } catch (e) { res.status(500).json({ error: 'Gagal memuat data pemeran' }); }
 });
 
-app.get('/api/movies/play/:id', (req, res) => {
+app.get('/api/movies/play/:id', async (req, res) => {
   const { id } = req.params;
+  const imdbId = await fetchImdbId('movie', id);
   res.json({
     id,
+    imdb_id: imdbId,
     media_type: 'movie',
-    sources: buildEmbedSources('movie', id)
+    sources: buildEmbedSources('movie', id, 1, 1, imdbId)
   });
 });
 
@@ -376,14 +409,16 @@ app.get('/api/tv/season/:id/:season', async (req, res) => {
   } catch (e) { res.status(500).json({ error: 'Gagal memuat daftar episode' }); }
 });
 
-app.get('/api/tv/play/:id/:season/:episode', (req, res) => {
+app.get('/api/tv/play/:id/:season/:episode', async (req, res) => {
   const { id, season, episode } = req.params;
+  const imdbId = await fetchImdbId('tv', id);
   res.json({
     id,
+    imdb_id: imdbId,
     season: Number(season) || 1,
     episode: Number(episode) || 1,
     media_type: 'tv',
-    sources: buildEmbedSources('tv', id, season, episode)
+    sources: buildEmbedSources('tv', id, season, episode, imdbId)
   });
 });
 
